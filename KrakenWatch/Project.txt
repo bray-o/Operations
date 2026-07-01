@@ -1,0 +1,167 @@
+KrakenWatch — Detect Backup Failures Before Disaster Strikes
+
+A Project by Brian Ogolla Oduor
+
+---
+
+The Problem I See Every Day
+
+I think about failure a lot. Not because I'm pessimistic — because I'm responsible for systems that people depend on. And here's something that keeps me up at night: most backups are never tested until someone needs them, and that's the worst possible time to discover they're broken.
+
+I've seen it happen. A company runs daily backups for two years. They feel safe. Then their database server crashes, they go to restore, and the backup file is corrupted. Two years of customer orders. Gone. Not because they didn't back up — because they never verified that their backups actually worked.
+
+The backup file was sitting there, looking perfectly normal. Right size. Right name. Right location. But inside? The SQL dump was incomplete. The last 40% of the data never got written because the backup script ran out of disk space during the dump. Nobody noticed because nobody checked. The file existed, so everyone assumed it was fine.
+
+That's the problem I built KrakenWatch to solve.
+
+---
+
+How It Works (Step by Step)
+
+Step 1: You tell it where your backups are.
+
+Maybe they're in a folder called /backups/postgres/. Maybe they're on an external drive mounted at /mnt/backup-drive/. Maybe they're scattered across different locations for different types of backups. You write these paths in a simple config file once, and KrakenWatch remembers.
+
+Step 2: It looks at each backup file.
+
+For a PostgreSQL database dump, it checks that the file has the right structure. Does it start with the correct header that PostgreSQL dumps always begin with? Are all the CREATE TABLE statements present? Is there actual INSERT data inside, or is it just an empty skeleton? A file can be 200 MB and still be garbage if the dump process crashed halfway through.
+
+For a SQLite database, it runs the built-in integrity check command. SQLite has a PRAGMA integrity_check that scans the entire database structure for corruption. If it passes, the file is structurally sound.
+
+For regular file backups, it checks that expected files exist, aren't empty, haven't shrunk dramatically since the last check, and match their expected checksums. A backup that suddenly drops from 200 MB to 12 KB is telling you something went wrong.
+
+Step 3: It tests a restore.
+
+This is the part that matters most. For PostgreSQL backups, KrakenWatch spins up a temporary PostgreSQL instance — a throwaway database that exists only for the test. It feeds the backup file into it and watches. Did the tables get created? Did the data get inserted? Did the indexes build correctly? If the restore completes successfully, the backup is proven good. If it fails, we know immediately — not six months later when the production database dies.
+
+For SQLite, it opens the backup file and runs a few test queries. Can it read from every table? Do the row counts look reasonable?
+
+Step 4: It sends you a report.
+
+Not a wall of logs. Not a hundred lines of raw output. A clear summary of what passed, what failed, and what needs your attention:
+
+```
+✅ PostgreSQL: orders_db.sql — 142 MB, structure valid, test restore passed
+✅ PostgreSQL: customers.sql — 38 MB, structure valid, test restore passed
+❌ PostgreSQL: inventory.sql — CORRUPTED: missing table definitions
+✅ SQLite: app_data.db — 12 MB, integrity check passed
+✅ SQLite: cache.db — 4 MB, integrity check passed
+⚠️  Files: images_backup/ — 2 files missing since last check
+
+📊 Summary: 5 passed, 1 failed, 1 warning
+📧 Report sent to brian@mwendasoft.com
+```
+
+The report gets emailed to whoever needs to know. You don't have to log into a server to check.
+
+Step 5: It runs on a schedule.
+
+You set it up once. Daily at 3 AM. Weekly on Sunday nights. Whatever makes sense for your system. KrakenWatch runs automatically — you don't have to remember. You just read the reports when they arrive in your inbox.
+
+---
+
+What Kinds of Backups It Checks
+
+· PostgreSQL database dumps (.sql files) — Verifies structure, completeness, and tests actual restoration
+· SQLite database files (.db, .sqlite files) — Runs integrity checks and test queries
+· Regular file backups — Checks that files exist, aren't empty, haven't shrunk unexpectedly, and match checksums
+
+---
+
+Tools I Used
+
+Tool What It's For
+Bash The main scripting language. Runs on any Linux/Mac system, and on Windows through WSL or Git Bash. Perfect for system-level automation.
+Python For the more complex checks — parsing SQL files, verifying database structure, generating formatted reports.
+PostgreSQL client (psql) To test-restore PostgreSQL dumps. If psql can successfully load the backup into a temporary database, the backup is good.
+SQLite3 To verify SQLite backup files with PRAGMA integrity_check.
+Cron (Linux/Mac) or Task Scheduler (Windows) To run the checks automatically on a schedule.
+
+---
+
+The Project Structure
+
+```
+krakenwatch/
+├── README.md
+├── krakenwatch.sh            # Main script — the entry point
+├── checks/
+│   ├── postgres_check.sh     # Checks PostgreSQL backup files
+│   ├── sqlite_check.sh       # Checks SQLite backup files
+│   └── file_check.sh         # Checks regular file backups
+├── config/
+│   └── krakenwatch.conf      # Your settings — what to check, where backups are
+├── reports/                  # Where the generated reports go
+└── temp/                     # Temporary files (test restores happen here)
+```
+
+---
+
+Simple Example
+
+You tell KrakenWatch about your backups in a config file:
+
+```
+# krakenwatch.conf
+POSTGRES_BACKUPS=/backups/postgres/
+SQLITE_BACKUPS=/backups/sqlite/
+FILE_BACKUPS=/backups/files/
+ALERT_EMAIL=brian@mwendasoft.com
+CHECK_SCHEDULE=daily
+```
+
+Then you run it:
+
+```bash
+./krakenwatch.sh
+```
+
+And it prints:
+
+```
+🔍 KrakenWatch — Scanning the depths for hidden failures...
+
+✅ PostgreSQL: orders_db.sql — 142 MB, structure valid, test restore passed
+✅ PostgreSQL: customers.sql — 38 MB, structure valid, test restore passed
+❌ PostgreSQL: inventory.sql — CORRUPTED: missing table definitions
+✅ SQLite: app_data.db — 12 MB, integrity check passed
+✅ SQLite: cache.db — 4 MB, integrity check passed
+⚠️  Files: images_backup/ — 2 files missing since last check
+
+📊 Summary: 5 passed, 1 failed, 1 warning
+📧 Report sent to brian@mwendasoft.com
+```
+
+That's it. Five minutes to configure. Zero minutes to maintain. Every backup verified before you need it.
+
+---
+
+Why I Named It KrakenWatch
+
+Let me explain the name, because I spent time thinking about it.
+
+The Kraken is a legendary sea monster from Scandinavian folklore. Sailors told stories about a massive creature that lived in the deep ocean, beneath the surface, where nobody could see it. Ships would sail for months, years, with no sign of danger. Everything seemed fine. The water was calm. The sky was clear.
+
+Then the Kraken would rise.
+
+And when it rose, it was already too late.
+
+That's exactly how backup failures work. Corrupted backups sit quietly on your server for months, looking perfectly normal. Empty backup files have the right name, the right location — nothing triggers an alert because nothing looks wrong. Restore failures remain hidden because nobody tests restores until they need them. Everything appears fine on the surface.
+
+Then disaster strikes. A server crashes. A drive fails. Someone deletes the wrong table. And when you reach for your backup, you discover the Kraken has been there all along — your backups were dead, and you never knew.
+
+KrakenWatch brings those hidden dangers to the surface before they can sink your systems. It watches the depths — the PostgreSQL dumps, the SQLite databases, the file backups, the restore procedures, the backup integrity, the recovery readiness. It continuously monitors what humans rarely think to verify.
+
+I could have called it "Backup Sentinel" or "Backup Checker." Those names tell you what it does. But they don't tell you why it matters. KrakenWatch tells a story. People remember stories. Someone reviewing my portfolio is far more likely to remember "that backup verification tool called KrakenWatch" than "there was some backup checker."
+
+Plus, it fits with the rest of the MwendaSoft products. BlackMantis. IronClerk. EchoDesk. Ziporatics. Nexviva. KrakenWatch. They all sound like they come from the same company — a company that builds tools that watch, protect, and verify. A company that doesn't just hope things work, but proves they work.
+
+---
+
+Why This Matters to Me
+
+I'm the guy at MwendaSoft who asks "what happens when this fails?" When Mwenda builds an application, I'm the one who asks about 10,000 requests per second, database recovery, log aggregation, and failover strategies. I don't do this because I enjoy thinking about disasters. I do it because I've seen what happens when nobody thinks about them.
+
+KrakenWatch is the tool I would build for myself. It's the tool I have built for myself. Because here's the truth about backups that most people don't want to admit: a backup isn't a backup until it restores. Having a file named database_backup.sql doesn't mean you're protected. Having a file that you've actually tested — that you've watched restore successfully — that's protection.
+
+KrakenWatch proves every backup before you need it. That's the whole philosophy. Don't assume. Verify. Don't hope. Test. Don't wait for the Kraken to surface. Watch for it.

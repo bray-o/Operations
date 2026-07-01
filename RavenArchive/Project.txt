@@ -1,0 +1,158 @@
+RavenArchive — Transforming Incidents into Collective Intelligence
+
+A Project by Brian Ogolla Oduor
+
+---
+
+The Problem I See Every Night
+
+I've been on call at 2 AM. I know what it feels like when a monitoring alert screams into the darkness and you're the one who has to fix it. You scramble. You SSH into servers with your heart pounding. You find the problem. You fix it. Service comes back. You breathe.
+
+And then you go back to sleep.
+
+And nobody writes down what happened.
+
+Six months later, a new engineer is on call. The same alert fires. The same database connection pool gets exhausted. The same query brings down the same API. But that engineer wasn't there six months ago. They don't know we solved this already. They debug it from scratch. They make the same wrong assumptions. They spend two hours tracing a problem that was documented — if only someone had written it down.
+
+That's not the engineer's fault. It's ours. We solved the problem but we never archived the solution. We fixed the incident but we never preserved the knowledge. We survived the outage but we never learned from it.
+
+I built RavenArchive to fix that.
+
+---
+
+How It Works (Step by Step)
+
+Step 1: You create an incident report.
+
+After every incident — whether it was a five-minute blip or a two-hour outage — you create a report. RavenArchive gives you templates that guide you through what to write. Not a blank page. Not a form with forty fields. Just the right prompts to capture what actually matters.
+
+Step 2: You build the timeline.
+
+The most important part of any postmortem is the timeline. When was the issue first detected? How was it detected — a monitoring alert, a customer complaint, a panicked Slack message? What actions were taken, by whom, and when? When was service restored? RavenArchive prompts you to reconstruct this step by step, minute by minute, while the details are still fresh.
+
+Step 3: You identify the root cause.
+
+Not the symptom. Never the symptom. "The database went down" is not a root cause. "The database went down because the auto-vacuum process locked critical tables during peak traffic, which we had no monitoring on because nobody configured vacuum alerts after the last migration" — that's a root cause. RavenArchive pushes you past the surface answer to the real one.
+
+Step 4: You define action items.
+
+Every incident should produce concrete, assigned, deadline-bound action items. Not "improve monitoring." That's a wish, not an action. "Add Prometheus alert for PostgreSQL vacuum operations with threshold of 30 seconds, assigned to Brian, due Friday" — that's an action item. RavenArchive makes sure every lesson learned becomes something someone actually does.
+
+Step 5: You publish to the archive.
+
+The report goes into the knowledge base. It becomes searchable. Future on-call engineers can find it. When the same alert fires at 2 AM, the engineer searches RavenArchive, finds the incident from six months ago, reads the root cause, skips the two hours of debugging, and applies the fix in ten minutes.
+
+That's the transformation. That's what RavenArchive does. It turns every incident from a painful memory into permanent knowledge.
+
+---
+
+What Kind of Incidents It Covers
+
+· Database outages — Connection failures, replication lag, query performance crashes, vacuum lockups
+· Deploy failures — Bad releases, missing migrations, configuration drift, rollback procedures
+· API degradation — Slow endpoints, timeout cascades, error rate spikes, rate limiting failures
+· Queue backlogs — Message buildup, worker crashes, dead letter pileups, processing delays
+· Infrastructure failures — Disk exhaustion, memory leaks, network partitions, DNS failures
+· Security incidents — Unauthorized access attempts, data exposure risks, credential leaks
+· Third-party failures — Payment gateway outages, API provider degradation, external dependency failures
+
+---
+
+Tools I Used
+
+Tool What It's For
+Markdown The report format. Plain text, readable anywhere, version-controllable in Git. No database required.
+Python Generates the knowledge base index, searches past incidents by keyword, creates new reports from templates, surfaces related incidents.
+Git Stores all incident reports. Every incident is a commit. History is preserved forever. The archive survives team changes.
+A static site generator (optional) Turns the Markdown reports into a searchable internal website for the whole team.
+
+---
+
+The Project Structure
+
+```
+ravenarchive/
+├── README.md
+├── templates/
+│   ├── quick-postmortem.md       # Template for minor incidents (P3/P4)
+│   └── full-postmortem.md        # Template for major incidents (P1/P2)
+├── incidents/
+│   ├── 2025/
+│   │   ├── INC-2025-0115-001.md  # Database connection pool exhaustion
+│   │   └── INC-2025-0302-002.md  # Deploy migration failure
+│   └── 2026/
+│       └── INC-2026-0410-001.md  # Redis memory exhaustion
+├── tools/
+│   ├── new-incident.py           # Creates a new incident from template
+│   ├── search.py                 # Searches past incidents by keyword
+│   └── index.py                  # Generates knowledge base index
+└── config/
+    └── ravenarchive.conf         # Team settings, severity definitions
+```
+
+---
+
+Simple Example
+
+Creating a new incident:
+
+```bash
+./tools/new-incident.py --title "Database Connection Pool Exhaustion" --severity P2
+```
+
+This creates incidents/2026/INC-2026-0612-003.md from the full template, pre-filled with today's date and the title you provided.
+
+Searching past incidents:
+
+```bash
+./tools/search.py --keyword "connection pool"
+```
+
+Returns:
+
+```
+📋 Found 2 incidents matching "connection pool":
+
+1. INC-2025-0115-001: Database Connection Pool Exhaustion (P2)
+   Date: 2025-01-15 | Duration: 29 minutes
+   Root cause: Connection pool maxed at 100, leaky connections from ORM bug
+
+2. INC-2026-0322-005: API Timeouts During Peak Traffic (P1)
+   Date: 2026-03-22 | Duration: 2 hours 14 minutes
+   Root cause: Connection pool exhausted under 10x normal traffic
+   Related to: INC-2025-0115-001
+
+💡 Both incidents share root cause "connection pool exhaustion".
+   Action item from INC-2025-0115-001 was marked complete.
+   Consider: Has the pool limit been increased since then?
+```
+
+---
+
+Why I Named It RavenArchive
+
+Let me explain this name, because it matters.
+
+Ravens are extraordinary creatures. Scientists have studied them for decades and consistently found that ravens possess exceptional memory — not just remembering where they stored food months ago, but remembering specific humans who treated them well or poorly. They solve multi-step problems that require planning ahead. They recognize patterns that other animals miss. They learn by observing other ravens, passing knowledge through a population without every individual experiencing the original event. They adapt their behavior based on past experiences, not just instinct.
+
+In cultures around the world, ravens are associated with wisdom, messages, foresight, and the preservation of knowledge. Norse mythology has Odin's two ravens, Huginn (Thought) and Muninn (Memory), who flew across the world each day and returned to whisper everything they had seen.
+
+RavenArchive does exactly what Muninn did. It observes. It remembers. It preserves. When an incident happens, RavenArchive captures the thought — what happened, why, and what we learned. It archives that knowledge so the team can access it later. It whispers the lessons of past failures to engineers who weren't there when they happened.
+
+Most postmortem tools focus on the incident itself. They're called "Incident Log" or "Incident Tracker" or "Postmortem Toolkit." Those names tell you what the tool does — it logs incidents.
+
+But RavenArchive focuses on what happens after the incident. It asks: "How do we ensure we never have to learn this lesson twice?" That's not logging. That's archiving knowledge.
+
+If KrakenWatch asks "Can we recover when disaster strikes?", RavenArchive asks "Did we learn enough to prevent it happening again?" Together, they represent two pillars of operational excellence — one proves your backups work, the other proves your organization remembers.
+
+---
+
+Why This Matters to Me
+
+I'm the one at MwendaSoft who remembers. When something breaks, I'm usually the one who fixes it. And I remember what fixed it last time. But that knowledge lives in my head. If I'm not there — if I'm asleep, if I'm on vacation, if I've moved on to something else — that knowledge is gone.
+
+RavenArchive is how I get that knowledge out of my head and into the team's collective memory. It's how I make sure that when I'm not around, the lessons I learned at 2 AM are still available to the engineer who's on call at 2 AM.
+
+Systems fail. People forget. Teams change. But the lessons don't have to disappear.
+
+RavenArchive remembers.

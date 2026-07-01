@@ -1,0 +1,11 @@
+krakenwatch/
+├── README.md
+├── krakenwatch.sh              # Main script — the entry point
+├── checks/
+│   ├── postgres_check.sh       # Checks PostgreSQL backup files
+│   ├── sqlite_check.sh         # Checks SQLite backup files
+│   └── file_check.py           # Checks regular file backups
+├── config/
+│   └── krakenwatch.conf        # Your settings
+├── reports/                    # Generated reports go here
+└── temp/                       # Temporary files (test restores)
